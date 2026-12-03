@@ -1,65 +1,81 @@
 #!/bin/bash
+# Bump the semantic version tag (vMAJOR.MINOR.PATCH) on the current commit
+# and expose it to GitHub Actions as the step output `new-tag`.
+#
+# Usage: git_update.sh -v [major|minor|patch]
+#
+# - With no existing tags, the first release is INITIAL_VERSION (v0.1.0),
+#   whatever the bump type. After that, versions are bumped from the highest tag.
+# - If the current commit already has a version tag (e.g. a re-run),
+#   that tag is reused instead of creating a new one.
 
-VERSION=""
+set -euo pipefail
 
-# get parameters
-while getopts v: flag
-do
+BUMP=""
+INITIAL_VERSION="v0.1.0"
+
+usage() {
+  echo "Usage: $0 -v [major|minor|patch]" >&2
+  exit 1
+}
+
+while getopts "v:" flag; do
   case "${flag}" in
-    v) VERSION=${OPTARG};;
+    v) BUMP=${OPTARG} ;;
+    *) usage ;;
   esac
 done
 
-# get highest tag number, and add v0.1.0 if doesn't exist
-git fetch --prune --unshallow 2>/dev/null
-CURRENT_VERSION=`git describe --abbrev=0 --tags 2>/dev/null`
+case "$BUMP" in
+  major|minor|patch) ;;
+  *) echo "No version type or incorrect type specified (https://semver.org/)." >&2; usage ;;
+esac
 
-if [[ $CURRENT_VERSION == '' ]]
-then
-  CURRENT_VERSION='v0.1.0'
-fi
-echo "Current Version: $CURRENT_VERSION"
+set_output() {
+  echo "Version: $1"
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    echo "new-tag=$1" >> "$GITHUB_OUTPUT"
+  fi
+}
 
-# replace . with space so can split into an array
-CURRENT_VERSION_PARTS=(${CURRENT_VERSION//./ })
-
-# get number parts
-VNUM1=${CURRENT_VERSION_PARTS[0]}
-VNUM2=${CURRENT_VERSION_PARTS[1]}
-VNUM3=${CURRENT_VERSION_PARTS[2]}
-
-if [[ $VERSION == 'major' ]]
-then
-  VNUM1=v$((VNUM1+1))
-elif [[ $VERSION == 'minor' ]]
-then
-  VNUM2=$((VNUM2+1))
-elif [[ $VERSION == 'patch' ]]
-then
-  VNUM3=$((VNUM3+1))
+# Make sure we have the full history and all tags (actions/checkout is shallow by default).
+if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+  git fetch --prune --unshallow --tags --quiet
 else
-  echo "No version type (https://semver.org/) or incorrect type specified, try: -v [major, minor, patch]"
-  exit 1
+  git fetch --prune --tags --quiet
 fi
 
-# create new tag
-NEW_TAG="$VNUM1.$VNUM2.$VNUM3"
-echo "($VERSION) updating $CURRENT_VERSION to $NEW_TAG"
+TAG_PATTERN='^v[0-9]+\.[0-9]+\.[0-9]+$'
 
-# get current hash and see if it already has a tag
-GIT_COMMIT=`git rev-parse HEAD`
-NEEDS_TAG=`git describe --contains $GIT_COMMIT 2>/dev/null`
+# If this commit is already tagged with a version, reuse it (idempotent re-runs).
+EXISTING_TAG=$(git tag --points-at HEAD | grep -E "$TAG_PATTERN" | sort -V | tail -n1 || true)
+if [[ -n "$EXISTING_TAG" ]]; then
+  echo "Commit already tagged with $EXISTING_TAG, not creating a new tag."
+  set_output "$EXISTING_TAG"
+  exit 0
+fi
 
-# only tag if no tag already
-if [ -z "$NEEDS_TAG" ]; then
-  echo "Tagged with $NEW_TAG"
-  git tag $NEW_TAG
-  git push --tags
-  git push
+# Highest existing version tag across the repo (not just the nearest ancestor).
+CURRENT_VERSION=$(git tag --list 'v*' | grep -E "$TAG_PATTERN" | sort -V | tail -n1 || true)
+if [[ -z "$CURRENT_VERSION" ]]; then
+  NEW_TAG="$INITIAL_VERSION"
+  echo "No version tags found, first release is $NEW_TAG"
 else
-  echo "Already a tag on this commit"
+  echo "Current version: $CURRENT_VERSION"
+  IFS='.' read -r MAJOR MINOR PATCH <<< "${CURRENT_VERSION#v}"
+
+  case "$BUMP" in
+    major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+    minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+    patch) PATCH=$((PATCH + 1)) ;;
+  esac
+
+  NEW_TAG="v${MAJOR}.${MINOR}.${PATCH}"
+  echo "($BUMP) updating $CURRENT_VERSION to $NEW_TAG"
 fi
 
-echo "new-tag=$NEW_TAG" >> $GITHUB_OUTPUT
+git tag "$NEW_TAG"
+# Push only the new tag. If a concurrent run already pushed it, this fails and stops the job.
+git push origin "$NEW_TAG"
 
-exit 0
+set_output "$NEW_TAG"
