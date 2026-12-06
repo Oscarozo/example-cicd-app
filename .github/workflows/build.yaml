@@ -48,5 +48,7 @@ jobs:
       run: |
         # ECR repository names must be lowercase (github.repository keeps the owner's casing)
         ECR_REPOSITORY="${ECR_REPOSITORY,,}"
-        docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+        # --provenance=false: push a single image manifest instead of an index + attestation
+        # (otherwise ECR lists 3 entries per release: the tagged index and 2 untagged children)
+        docker build --provenance=false -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
         docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
