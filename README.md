@@ -1,7 +1,5 @@
 # example-cicd-app
 
-Python (Flask) version of app-lesson-268.
-
 Endpoints on port 8080:
 
 - `GET /healthz` returns `OK`
