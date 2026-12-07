@@ -8,6 +8,8 @@ Endpoints on port 8080:
 On every push to `main`, the GitHub Actions workflow tags a new patch version,
 builds the image and pushes it to ECR as `oscarozo/example-cicd-app:<tag>`.
 
+Then, Argocd deploys the new version of the image on an EKS cluster with image-updater (see repo eks-cicd)
+
 Run locally:
 
 ```bash
