@@ -3,10 +3,14 @@ FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# Install security fixes published after the base image was built
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# pip isn't needed at runtime, and the libraries bundled inside it show up in vulnerability scans
+RUN pip install --no-cache-dir -r requirements.txt && pip uninstall -y pip
 
 COPY app.py version.txt ./
 
