@@ -8,9 +8,37 @@ on:
   push:
     branches:
     - main
+  pull_request:
 
 jobs:
+  # Runs on pull requests and before every release. It has no AWS access and creates no tag,
+  # so a failed scan leaves nothing behind.
+  scan:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    env:
+      # Pinned by digest (0.76.2) so the scanner can't change without a commit here
+      TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+
+    - name: Build image
+      run: docker build -t app:scan .
+
+    # Fails on HIGH or CRITICAL vulnerabilities, but only when a fix is available
+    - name: Scan image with Trivy
+      run: |
+        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
+          image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress app:scan
+
   build-and-push:
+    needs: scan
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
     permissions:
