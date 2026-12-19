@@ -27,6 +27,14 @@ builds the image and pushes it to ECR as `oscarozo/example-cicd-app:<tag>`.
 
 Then, Argocd deploys the new version of the image on an EKS cluster with image-updater (see repo eks-cicd)
 
+## Monitoring
+
+The image includes the New Relic APM agent, configured with `NEW_RELIC_*` environment variables (set in the `eks-cicd`
+repo). Without `NEW_RELIC_LICENSE_KEY`, the app runs normally and sends nothing.
+
+Transactions are named after the endpoint, for example `POST /checkout`. `/healthz` is left out, because health checks
+would inflate the success rate.
+
 ## How the version is set
 
 The `version.txt` in git is only a placeholder (`v0.1.0`), used when running locally. For each release, the workflow:

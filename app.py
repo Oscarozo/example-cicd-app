@@ -5,6 +5,7 @@ import uuid
 import zlib
 from pathlib import Path
 
+import newrelic.agent
 from flask import Flask, Response, jsonify, render_template_string, request, session
 
 app = Flask(__name__)
@@ -72,8 +73,19 @@ def charge_customer():
         raise PaymentError("payment provider unavailable")
 
 
+@app.after_request
+def name_transaction(response):
+    # Show "POST /checkout" in New Relic instead of the Python function name. It has to run after the request,
+    # because the agent sets its own name when the function is called. Does nothing when the agent isn't running.
+    if request.url_rule:
+        newrelic.agent.set_transaction_name(f"{request.method} {request.url_rule.rule}", group="Shop")
+    return response
+
+
 @app.get("/healthz")
 def get_health():
+    # Probes and load balancer checks would hide the real traffic and inflate the success rate.
+    newrelic.agent.ignore_transaction()
     return Response("OK", mimetype="text/plain")
 
 
