@@ -4,3 +4,4 @@ scripts
 __pycache__
 *.pyc
 .venv
+test_*.py
