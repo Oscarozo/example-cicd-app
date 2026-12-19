@@ -1,9 +1,26 @@
 # example-cicd-app
 
-Endpoints on port 8080:
+A small demo shop, used to practice deployments and monitoring. Endpoints on port 8080:
 
-- `GET /healthz` returns `OK`
-- `GET /version` returns the contents of `version.txt`
+| Endpoint | What it does | Expected errors |
+|---|---|---|
+| `POST /login` | Logs in. The only user is `demo` / `demo` | 400, 401 |
+| `GET /products` | Lists the products | |
+| `GET /products/<id>` | Shows one product | 404 |
+| `GET /cart` | Shows the cart | |
+| `POST /cart` | Adds a product, for example `{"product_id": 1, "quantity": 2}` | 400, 404, 409 (more than 10) |
+| `POST /checkout` | Places the order with a simulated payment. Needs a login | 400 (empty cart), 401 |
+| `GET /version` | Contents of `version.txt`: a colored page in browsers, plain text for `curl` | |
+| `GET /healthz` | Returns `OK` | |
+
+The login and the cart are kept in a signed cookie, so every pod can answer every request.
+
+## Breaking checkout on purpose
+
+Two environment variables help test alerts and service levels:
+
+- `CHECKOUT_ERROR_RATE`: share of checkouts that fail with a 500, from `0` (default) to `1`
+- `CHECKOUT_DELAY_MS`: extra delay for each checkout, in milliseconds (default `0`)
 
 On every push to `main`, the GitHub Actions workflow tags a new patch version,
 builds the image and pushes it to ECR as `oscarozo/example-cicd-app:<tag>`.
@@ -25,4 +42,5 @@ The `version.txt` in git is only a placeholder (`v0.1.0`), used when running loc
 ```bash
 pip install -r requirements.txt
 python app.py
+python -m unittest   # tests
 ```
