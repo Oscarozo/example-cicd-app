@@ -69,7 +69,7 @@ jobs:
       env:
         NEW_TAG: ${{ steps.release.outputs.new-tag }}
       run: |
-        echo "current: $NEW_TAG" > version.txt
+        echo "current version: $NEW_TAG" > version.txt
       #run: echo 'current version: ${{ steps.release.outputs.new-tag }}' > version.txt
 
     - name: Build, tag, and push Docker image to Amazon ECR
