@@ -70,7 +70,7 @@ def cart_summary():
 def charge_customer():
     time.sleep(CHECKOUT_DELAY_MS / 1000)
     if random.random() < CHECKOUT_ERROR_RATE:
-        raise PaymentError("payment provider unavailable")
+        raise PaymentError("payment unavailable")
 
 
 @app.after_request
